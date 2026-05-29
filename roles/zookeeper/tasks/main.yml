@@ -1,0 +1,92 @@
+- name: Install required packages
+  dnf:
+    name:
+      - java-11-openjdk
+      - java-11-openjdk-devel
+      - wget
+      - tar
+    state: present
+
+- name: Create zookeeper group
+  group:
+    name: "{{ zookeeper_group }}"
+    state: present
+    system: true
+
+- name: Create zookeeper user
+  user:
+    name: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    state: present
+    system: true
+    shell: /sbin/nologin
+    home: "{{ zookeeper_home }}"
+
+- name: Create directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: '0755'
+  loop:
+    - "{{ zookeeper_home }}"
+    - "{{ zookeeper_data_dir }}"
+    - "{{ zookeeper_log_dir }}"
+
+- name: Download zookeeper
+  get_url:
+    url: "{{ zookeeper_mirror }}/zookeeper-{{ zookeeper_version }}/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz"
+    dest: "/tmp/zookeeper-{{ zookeeper_version }}.tar.gz"
+    checksum: "sha512:{{ zookeeper_mirror }}/zookeeper-{{ zookeeper_version }}/apache-zookeeper-{{ zookeeper_version }}-bin.tar.gz.sha512"
+
+- name: Extract zookeeper
+  unarchive:
+    src: "/tmp/zookeeper-{{ zookeeper_version }}.tar.gz"
+    dest: "{{ zookeeper_home }}"
+    remote_src: true
+    creates: "{{ zookeeper_home }}/apache-zookeeper-{{ zookeeper_version }}-bin"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+
+- name: Create symlink for zookeeper home
+  file:
+    src: "{{ zookeeper_home }}/apache-zookeeper-{{ zookeeper_version }}-bin"
+    dest: "{{ zookeeper_home }}/current"
+    state: link
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+
+- name: Generate myid file
+  template:
+    src: myid.j2
+    dest: "{{ zookeeper_data_dir }}/myid"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: '0644'
+
+- name: Generate zoo.cfg
+  template:
+    src: zoo.cfg.j2
+    dest: "{{ zookeeper_home }}/current/conf/zoo.cfg"
+    owner: "{{ zookeeper_user }}"
+    group: "{{ zookeeper_group }}"
+    mode: '0644'
+
+- name: Generate zookeeper systemd service
+  template:
+    src: zookeeper.service.j2
+    dest: /etc/systemd/system/zookeeper.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Reload systemd
+  systemd:
+    daemon_reload: true
+
+- name: Start and enable zookeeper
+  systemd:
+    name: zookeeper
+    state: started
+    enabled: true

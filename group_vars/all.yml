@@ -1,0 +1,24 @@
+kafka_version: "3.7.1"
+zookeeper_version: "3.9.2"
+kafka_mirror: "https://downloads.apache.org/kafka"
+zookeeper_mirror: "https://downloads.apache.org/zookeeper"
+
+kafka_user: kafka
+kafka_group: kafka
+kafka_home: /opt/kafka
+kafka_data_dir: /data/kafka
+kafka_log_dir: /var/log/kafka
+
+zookeeper_user: zookeeper
+zookeeper_group: zookeeper
+zookeeper_home: /opt/zookeeper
+zookeeper_data_dir: /data/zookeeper
+zookeeper_log_dir: /var/log/zookeeper
+
+java_home: /usr/lib/jvm/java-11-openjdk
+
+kafka_listeners: "PLAINTEXT://:9092"
+kafka_advertised_listeners: "PLAINTEXT://{{ ansible_fqdn }}:9092"
+kafka_num_partitions: 3
+kafka_default_replication_factor: 3
+kafka_min_insync_replicas: 2

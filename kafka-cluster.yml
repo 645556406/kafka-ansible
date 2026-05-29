@@ -1,0 +1,57 @@
+- name: Deploy Kafka cluster with Zookeeper
+  hosts: all
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Disable firewalld
+      systemd:
+        name: firewalld
+        state: stopped
+        enabled: false
+
+    - name: Set SELinux to permissive mode
+      selinux:
+        policy: targeted
+        state: permissive
+
+- name: Deploy Zookeeper cluster
+  hosts: zookeeper
+  gather_facts: true
+  become: true
+  roles:
+    - zookeeper
+
+- name: Deploy Kafka brokers
+  hosts: kafka
+  gather_facts: true
+  become: true
+  roles:
+    - kafka
+
+- name: Verify Kafka cluster health
+  hosts: kafka[0]
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Wait for Kafka to be ready
+      wait_for:
+        host: "{{ ansible_fqdn }}"
+        port: 9092
+        delay: 10
+        timeout: 120
+
+    - name: Create test topic
+      command: "{{ kafka_home }}/current/bin/kafka-topics.sh --create --topic test-topic --bootstrap-server {{ ansible_fqdn }}:9092 --partitions 3 --replication-factor 3"
+      register: create_topic
+      failed_when: create_topic.rc != 0 and 'already exists' not in create_topic.stderr
+
+    - name: List topics
+      command: "{{ kafka_home }}/current/bin/kafka-topics.sh --list --bootstrap-server {{ ansible_fqdn }}:9092"
+      register: list_topics
+      changed_when: false
+
+    - name: Print cluster info
+      debug:
+        msg: "Kafka cluster deployed successfully. Topics: {{ list_topics.stdout_lines }}"

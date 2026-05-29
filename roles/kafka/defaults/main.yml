@@ -1,0 +1,9 @@
+kafka_broker_id: "{{ ansible_hostname | hash | regex_replace('^(.{1,6}).*$', '\\1') | int(base=16) }}"
+kafka_listeners: "PLAINTEXT://:9092"
+kafka_advertised_listeners: "PLAINTEXT://{{ ansible_fqdn }}:9092"
+kafka_num_partitions: 3
+kafka_default_replication_factor: 3
+kafka_min_insync_replicas: 2
+kafka_log_retention_hours: 168
+kafka_log_cleanup_policy: delete
+kafka_message_max_bytes: 10485760

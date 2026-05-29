@@ -1,0 +1,84 @@
+- name: Install required packages
+  dnf:
+    name:
+      - java-11-openjdk
+      - java-11-openjdk-devel
+      - wget
+      - tar
+    state: present
+
+- name: Create kafka group
+  group:
+    name: "{{ kafka_group }}"
+    state: present
+    system: true
+
+- name: Create kafka user
+  user:
+    name: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    state: present
+    system: true
+    shell: /sbin/nologin
+    home: "{{ kafka_home }}"
+
+- name: Create directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0755'
+  loop:
+    - "{{ kafka_home }}"
+    - "{{ kafka_data_dir }}"
+    - "{{ kafka_log_dir }}"
+
+- name: Download kafka
+  get_url:
+    url: "{{ kafka_mirror }}/{{ kafka_version }}/kafka_{{ scala_version | default('2.13') }}-{{ kafka_version }}.tgz"
+    dest: "/tmp/kafka-{{ kafka_version }}.tgz"
+    checksum: "sha512:{{ kafka_mirror }}/{{ kafka_version }}/kafka_{{ scala_version | default('2.13') }}-{{ kafka_version }}.tgz.sha512"
+
+- name: Extract kafka
+  unarchive:
+    src: "/tmp/kafka-{{ kafka_version }}.tgz"
+    dest: "{{ kafka_home }}"
+    remote_src: true
+    creates: "{{ kafka_home }}/kafka_{{ scala_version | default('2.13') }}-{{ kafka_version }}"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+
+- name: Create symlink for kafka home
+  file:
+    src: "{{ kafka_home }}/kafka_{{ scala_version | default('2.13') }}-{{ kafka_version }}"
+    dest: "{{ kafka_home }}/current"
+    state: link
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+
+- name: Generate server.properties
+  template:
+    src: server.properties.j2
+    dest: "{{ kafka_home }}/current/config/server.properties"
+    owner: "{{ kafka_user }}"
+    group: "{{ kafka_group }}"
+    mode: '0644'
+
+- name: Generate kafka systemd service
+  template:
+    src: kafka.service.j2
+    dest: /etc/systemd/system/kafka.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Reload systemd
+  systemd:
+    daemon_reload: true
+
+- name: Start and enable kafka
+  systemd:
+    name: kafka
+    state: started
+    enabled: true

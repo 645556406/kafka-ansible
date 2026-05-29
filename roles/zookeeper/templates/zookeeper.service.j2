@@ -1,0 +1,19 @@
+[Unit]
+Description=Apache ZooKeeper
+After=network.target
+
+[Service]
+Type=simple
+User={{ zookeeper_user }}
+Group={{ zookeeper_group }}
+Environment="JAVA_HOME={{ java_home }}"
+Environment="ZOOKEEPER_HOME={{ zookeeper_home }}/current"
+Environment="ZOOKEEPER_DATA_DIR={{ zookeeper_data_dir }}"
+Environment="ZOOKEEPER_LOG_DIR={{ zookeeper_log_dir }}"
+ExecStart={{ zookeeper_home }}/current/bin/zkServer.sh start-foreground
+ExecStop={{ zookeeper_home }}/current/bin/zkServer.sh stop
+Restart=on-abnormal
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
